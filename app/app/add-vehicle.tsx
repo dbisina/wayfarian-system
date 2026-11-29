@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, Alert, ActivityIndicator, Platform, StatusBar, KeyboardAvoidingView } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Image, Alert, ActivityIndicator, Platform, StatusBar, KeyboardAvoidingView } from 'react-native';
+import { useKeyboardHeight } from '../components/dw/KeyboardInset';
+import FormScrollView from '../components/dw/FormScrollView';
 import TextInput from '../components/dw/DWTextInput';
 import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -43,6 +45,7 @@ export default function AddVehicleScreen() {
   const [photoUri, setPhotoUri] = useState<string | null>(editingVehicle?.photoURL ?? null);
   const [saving, setSaving] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const typing = useKeyboardHeight({ androidOnly: true }) > 0;
 
   const isEditing = !!editingVehicle;
 
@@ -151,7 +154,7 @@ export default function AddVehicleScreen() {
         )}
       </View>
 
-      <ScrollView
+      <FormScrollView
         contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 130 }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -225,23 +228,26 @@ export default function AddVehicleScreen() {
           <View style={{ flex: 1 }}>{field('Colour', color, setColor, 'Blue')}</View>
         </View>
         {field('Plate', plate, (v) => setPlate(v.toUpperCase()), 'LND 482 KJ', { autoCapitalize: 'characters', maxLength: 12 })}
-      </ScrollView>
+      </FormScrollView>
 
-      <TouchableOpacity
-        onPress={handleSave}
-        disabled={saving}
-        accessibilityRole="button"
-        style={[styles.cta, { bottom: Math.max(30, insets.bottom + 10), opacity: saving ? 0.6 : 1 }]}
-      >
-        {saving ? (
-          <ActivityIndicator color={INK} />
-        ) : (
-          <>
-            <Icon name="nav" size={18} color={INK} fill />
-            <Text style={styles.ctaText}>{isOnboarding ? 'Start riding' : 'Save vehicle'}</Text>
-          </>
-        )}
-      </TouchableOpacity>
+      {/* Android: with the keyboard open this would sit on top of the lower boxes. */}
+      {!typing && (
+        <TouchableOpacity
+          onPress={handleSave}
+          disabled={saving}
+          accessibilityRole="button"
+          style={[styles.cta, { bottom: Math.max(30, insets.bottom + 10), opacity: saving ? 0.6 : 1 }]}
+        >
+          {saving ? (
+            <ActivityIndicator color={INK} />
+          ) : (
+            <>
+              <Icon name="nav" size={18} color={INK} fill />
+              <Text style={styles.ctaText}>{isOnboarding ? 'Start riding' : 'Save vehicle'}</Text>
+            </>
+          )}
+        </TouchableOpacity>
+      )}
     </View>
   );
 }

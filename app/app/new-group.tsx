@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Alert, Image, Platform } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Alert, Image, Platform } from 'react-native';
+import FormScrollView from '../components/dw/FormScrollView';
 import TextInput from '../components/dw/DWTextInput';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -104,7 +105,7 @@ export default function NewGroupScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: d.bg, paddingBottom: Platform.OS === 'ios' ? kbHeight : 0 }]}>
-      <ScrollView
+      <FormScrollView
         contentContainerStyle={{ paddingTop: Math.max(56, insets.top + 8), paddingHorizontal: 16, paddingBottom: 120, gap: 18 }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -226,16 +227,19 @@ export default function NewGroupScreen() {
             );
           })}
         </View>
-      </ScrollView>
+      </FormScrollView>
 
-      <TouchableOpacity
-        onPress={handleCreateGroup}
-        disabled={busy}
-        accessibilityRole="button"
-        style={[styles.create, { bottom: Math.max(30, insets.bottom + 10), opacity: busy ? 0.6 : 1 }]}
-      >
-        <Text style={styles.createText}>{busy ? 'Creating…' : 'Create group'}</Text>
-      </TouchableOpacity>
+      {/* Android: with the keyboard open this would sit on top of the name box. */}
+      {!(Platform.OS === 'android' && kbHeight > 0) && (
+        <TouchableOpacity
+          onPress={handleCreateGroup}
+          disabled={busy}
+          accessibilityRole="button"
+          style={[styles.create, { bottom: Math.max(30, insets.bottom + 10), opacity: busy ? 0.6 : 1 }]}
+        >
+          <Text style={styles.createText}>{busy ? 'Creating…' : 'Create group'}</Text>
+        </TouchableOpacity>
+      )}
     </View>
   );
 }

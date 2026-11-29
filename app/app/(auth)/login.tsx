@@ -12,8 +12,8 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
-  ScrollView,
 } from 'react-native';
+import FormScrollView from '../../components/dw/FormScrollView';
 import Svg, {Path} from 'react-native-svg';
 import { router } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
@@ -32,7 +32,6 @@ export default function LoginScreen() {
   const { login, loginWithGoogle, loginWithApple, resetPassword, isAuthenticated } = useAuth();
   const { showAlert } = useAlert();
   const { t } = useTranslation();
-  const keyboardVerticalOffset = Platform.select({ ios: 0, android: 40 });
   const isBusy = loading || resettingPassword;
   
   // Refs to preserve form values during auth state changes
@@ -156,11 +155,12 @@ export default function LoginScreen() {
   return (
     <KeyboardAvoidingView
       style={[styles.container, { backgroundColor: d.bg }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      keyboardVerticalOffset={keyboardVerticalOffset ?? 0}
+      // Android: the root KeyboardInset already ends the screen at the keyboard. Avoiding it a
+      // second time here left a blank band that cut off the focused box.
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <FormScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <ImageBackground
           source={{ uri: 'https://codia-f2c.s3.us-west-1.amazonaws.com/image/2025-09-15/Hp5N7fnQN4.png' }}
           style={styles.hero}
@@ -233,7 +233,7 @@ export default function LoginScreen() {
             .
           </Text>
         </View>
-      </ScrollView>
+      </FormScrollView>
       <TermsAndConditionsModal visible={showTerms} onClose={handleHideTerms} />
     </KeyboardAvoidingView>
   );

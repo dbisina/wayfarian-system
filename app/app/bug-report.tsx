@@ -2,7 +2,8 @@
 // activity attached) and falls back to an email draft when Sentry is not available.
 
 import React, { useState } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Linking, Platform, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import FormScrollView from '../components/dw/FormScrollView';
 import TextInput from '../components/dw/DWTextInput';
 import * as Sentry from '@sentry/react-native';
 import * as Device from 'expo-device';
@@ -98,7 +99,7 @@ export default function BugReportScreen() {
   return (
     <KeyboardAvoidingView style={[styles.root, { backgroundColor: d.bg }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScreenHeader title="Report a bug" />
-      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <FormScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <Text style={[styles.lead, { color: d.ink2 }]}>What went wrong? What did you do, and what did you expect?</Text>
         <TextInput
           value={message}
@@ -147,7 +148,7 @@ export default function BugReportScreen() {
         <TouchableOpacity onPress={emailInstead} accessibilityRole="button" style={styles.alt}>
           <Text style={[styles.altText, { color: d.ink2 }]}>Or email {DEVELOPER_EMAIL}</Text>
         </TouchableOpacity>
-      </ScrollView>
+      </FormScrollView>
     </KeyboardAvoidingView>
   );
 }

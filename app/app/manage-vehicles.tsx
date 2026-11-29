@@ -2,7 +2,7 @@
 // Garage — pick, open, edit and remove vehicles
 
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, ActivityIndicator, Image, StatusBar } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, ActivityIndicator, Image, StatusBar, Platform } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
@@ -46,12 +46,15 @@ export default function ManageVehiclesScreen() {
   };
 
   const manage = (v: GarageVehicle) => {
+    // Android shows at most three buttons and would drop Cancel, leaving no way out of the dialog.
+    // There, Back or a tap outside cancels instead.
+    const android = Platform.OS === 'android';
     Alert.alert(v.name, undefined, [
       { text: 'Edit details', onPress: () => router.push({ pathname: '/add-vehicle', params: { vehicleId: v.id } }) },
       ...(!v.isDefault ? [{ text: 'Make default', onPress: () => dispatch(setDefaultVehicle(v.id)) }] : []),
       { text: 'Remove', style: 'destructive' as const, onPress: () => handleDelete(v) },
-      { text: 'Cancel', style: 'cancel' as const },
-    ]);
+      ...(android ? [] : [{ text: 'Cancel', style: 'cancel' as const }]),
+    ], { cancelable: android });
   };
 
   // Ridden, rides and the next service come from the ride engine, like the vehicle screen.

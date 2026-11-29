@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Alert, ActivityIndicator, Image, Modal, FlatList } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Alert, ActivityIndicator, Image, Modal, FlatList } from 'react-native';
+import KeyboardInset from '../components/dw/KeyboardInset';
+import FormScrollView from '../components/dw/FormScrollView';
 import TextInput from '../components/dw/DWTextInput';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -202,7 +204,7 @@ export default function EditProfileScreen() {
         </TouchableOpacity>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 60 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <FormScrollView contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 60 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={[styles.dwCard, shadow(d, 8), { backgroundColor: d.surface }]}>
           <View style={[styles.dwCover, { backgroundColor: d.surface2 }]}>
             <View style={styles.dwChip}>
@@ -248,7 +250,7 @@ export default function EditProfileScreen() {
         <TouchableOpacity onPress={handleDelete} accessibilityRole="button" style={{ height: 44, alignItems: 'center', justifyContent: 'center', marginTop: 12 }}>
           <Text style={{ fontFamily: F.extra, fontSize: 14, color: d.danger }}>Delete account</Text>
         </TouchableOpacity>
-      </ScrollView>
+      </FormScrollView>
 
       {/* Country Picker Modal */}
       <Modal
@@ -257,6 +259,7 @@ export default function EditProfileScreen() {
         transparent={true}
         onRequestClose={() => setShowCountryPicker(false)}
       >
+        <KeyboardInset androidOnly>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: d.surface }]}>
             {/* Modal Header */}
@@ -309,6 +312,7 @@ export default function EditProfileScreen() {
             />
           </View>
         </View>
+        </KeyboardInset>
       </Modal>
     </View>
   );
