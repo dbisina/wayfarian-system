@@ -14,6 +14,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 import Icon from '../components/dw/Icon';
 import RiderMarker from '../components/RiderMarker';
+import { useFacing } from '../v2/useFacing';
+import { destinationFor } from '../v2/rideDestination';
 import SosSheet from '../components/SosSheet';
 import { useAuth } from '../contexts/AuthContext';
 import { useSettings } from '../contexts/SettingsContext';
@@ -39,6 +41,9 @@ const HOLD_MS = 1200;
 const MIN_RIDE_M = 100; // the server rejects shorter rides, so there is nothing to summarise
 const MAX_TRAIL = 6000;
 const ZOOM = 16;
+const STANDING_AFTER_MS = 6000;
+/** A map showing this many degrees of latitude or fewer is zoomed in on the rider. */
+const CLOSE_IN_DELTA = 0.1;
 const OFF_ROUTE_M = 70;
 const REC_RED = '#E5484D';
 const GAUGE_MAX_KMH = 180;
@@ -103,7 +108,7 @@ export default function RideScreen() {
   const { groupRideId, vehicleId, vehicleType, title, destName, destLat, destLng } = useLocalSearchParams<{
     groupRideId?: string; vehicleId?: string; vehicleType?: string; title?: string; destName?: string; destLat?: string; destLng?: string;
   }>();
-  const dest = useMemo(
+  const routeDest = useMemo(
     () =>
       destLat && destLng && Number.isFinite(Number(destLat)) && Number.isFinite(Number(destLng))
         ? { latitude: Number(destLat), longitude: Number(destLng), name: String(destName || '').split(',')[0].trim() }
@@ -111,6 +116,11 @@ export default function RideScreen() {
     [destLat, destLng, destName]
   );
   const live = useLiveRide();
+  // Android: a minimised ride is reopened without its destination, so the ride remembers it.
+  const dest = useMemo(
+    () => (Platform.OS === 'android' ? destinationFor(live && live.status !== 'ENDED' ? live.rideId : undefined, routeDest) : routeDest),
+    [routeDest, live?.rideId, live?.status === 'ENDED']
+  );
   const sync = useSyncState();
   const [busy, setBusy] = useState(false);
   const [started, setStarted] = useState(false);
@@ -142,10 +152,24 @@ export default function RideScreen() {
   // Zoom in on the rider as soon as the phone knows where they are: the last known position first,
   // so the map never sits on a country-wide view while waiting for the first GPS fix.
   const zoomed = useRef(false);
+  const target = useRef<{ lat: number; lng: number } | null>(null);
   const flyTo = useCallback((lat: number, lng: number) => {
     zoomed.current = true;
+    target.current = { lat, lng };
     // A region, not camera `zoom`: Apple Maps (iOS) ignores zoom and stayed zoomed out over the country.
     mapRef.current?.animateToRegion(regionAt(lat, lng, ZOOM), 500);
+  }, []);
+  // Android ignores camera moves sent before the map is ready, and a position update arriving
+  // mid-zoom cuts the zoom short, which left the ride on the country view. So the zoom is sent again
+  // once the map is ready, and with each position until the map reports that it is close in. After
+  // that the rider's own pinching is left alone.
+  const closeIn = useRef(false);
+  const onMapReady = useCallback(() => {
+    const t = target.current;
+    if (t) mapRef.current?.animateToRegion(regionAt(t.lat, t.lng, ZOOM), 500);
+  }, []);
+  const onRegionChangeComplete = useCallback((r: { latitudeDelta: number }) => {
+    if (r.latitudeDelta <= CLOSE_IN_DELTA) closeIn.current = true;
   }, []);
   useEffect(() => {
     let cancelled = false;
@@ -177,6 +201,13 @@ export default function RideScreen() {
       lastPos.current = cur;
     }
   }, [fix]);
+  // Android sends no position while the rider stands still, so the last speed would stay on the
+  // dial. With nothing new for a few seconds the rider has stopped.
+  const [fixSeenAt, setFixSeenAt] = useState(() => Date.now());
+  useEffect(() => { setFixSeenAt(Date.now()); }, [fix?.t]);
+  const standing = Platform.OS === 'android' && now - fixSeenAt > STANDING_AFTER_MS;
+  const speedMps = standing ? 0 : fix?.speedMps ?? 0;
+  const facing = useFacing(heading, speedMps, !!fix);
   useEffect(() => {
     if (!fix) return;
     setTrail((prev) => {
@@ -185,7 +216,7 @@ export default function RideScreen() {
       const next = prev.length >= MAX_TRAIL ? prev.slice(prev.length - MAX_TRAIL + 1) : prev;
       return [...next, { latitude: fix.lat, longitude: fix.lng }];
     });
-    if (!zoomed.current) flyTo(fix.lat, fix.lng);
+    if (!zoomed.current || (Platform.OS === 'android' && !closeIn.current)) flyTo(fix.lat, fix.lng);
     else mapRef.current?.animateCamera({ center: { latitude: fix.lat, longitude: fix.lng } }, { duration: 600 });
   }, [fix?.lat, fix?.lng, fix, flyTo]);
 
@@ -329,7 +360,7 @@ export default function RideScreen() {
     ? new Date(now + (toDestM / paceMps) * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
     : null;
   const progress = toDestM != null && routeTotalM.current > 0 ? Math.min(1, Math.max(0, 1 - toDestM / routeTotalM.current)) : 0;
-  const kmh = Math.round(Math.max(0, fix?.speedMps ?? 0) * 3.6);
+  const kmh = Math.round(Math.max(0, speedMps) * 3.6);
   const topKmh = Math.round(live.topSpeedMps * 3.6);
   const avgKmh = Math.round(live.avgSpeedMps * 3.6);
   const [distValue, distUnit] = formatDistance(live.distanceM).split(' ');
@@ -352,17 +383,20 @@ export default function RideScreen() {
         showsUserLocation={!fix}
         showsMyLocationButton={false}
         showsCompass={false}
+        onMapReady={Platform.OS === 'android' ? onMapReady : undefined}
+        onRegionChangeComplete={Platform.OS === 'android' ? onRegionChangeComplete : undefined}
         initialRegion={fix ? { latitude: fix.lat, longitude: fix.lng, latitudeDelta: 0.01, longitudeDelta: 0.01 } : region}
         mapPadding={{ top: 0, left: 0, right: 0, bottom: dashHeight - 40 }}
       >
         {navRoute && <Polyline coordinates={navRoute.coordinates} strokeColor={AMBER} strokeWidth={5} lineDashPattern={[2, 8]} lineCap="round" />}
         {trail.length > 1 && <Polyline coordinates={trail} strokeColor={AMBER} strokeWidth={6} lineCap="round" lineJoin="round" />}
         {dest && <Marker coordinate={{ latitude: dest.latitude, longitude: dest.longitude }} title={dest.name || 'Destination'} pinColor={AMBER} />}
-        {fix && lastPos.current && (
+        {Platform.OS !== 'android' && fix && lastPos.current && (
           // The amber wedge ahead of the rider, as in the design. Hidden until there is a heading.
+          // Android shows only the arrow.
           <Polygon coordinates={viewCone({ latitude: fix.lat, longitude: fix.lng }, heading)} fillColor="rgba(245,165,36,0.16)" strokeColor="rgba(245,165,36,0)" strokeWidth={0} />
         )}
-        {fix && <RiderMarker coordinate={{ latitude: fix.lat, longitude: fix.lng }} heading={heading} />}
+        {fix && <RiderMarker coordinate={{ latitude: fix.lat, longitude: fix.lng }} heading={facing.heading} />}
       </MapView>
 
       <View style={[styles.topBar, { top: topInset }]}>
@@ -403,6 +437,12 @@ export default function RideScreen() {
               <TurnIcon kind={turnKind(then.maneuver)} color={INK} size={20} />
             </View>
           )}
+        </View>
+      )}
+
+      {facing.needsCalibration && (
+        <View style={[styles.syncChip, { top: topInset + (step ? 144 : 56) + (sync.pending > 0 ? 40 : 0), backgroundColor: d.surface }, sh]}>
+          <Text style={[styles.syncText, { color: d.ink2 }]}>Compass is off: move your phone in a figure 8</Text>
         </View>
       )}
 
