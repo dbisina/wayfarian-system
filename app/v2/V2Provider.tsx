@@ -6,7 +6,7 @@
 // when the server says this build is too old.
 
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Constants from 'expo-constants';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { useAuth } from '../contexts/AuthContext';
@@ -72,6 +72,20 @@ export function V2Provider({ children }: { children: React.ReactNode }) {
       .catch((e) => console.warn('[v2] session bind failed', e));
     return () => { cancelled = true; };
   }, [user?.id, rt]);
+
+  // Android: a recording ride must always have its location service. It is missing after a restart,
+  // or if it was asked for while the app was off screen, so make sure each time the app comes back.
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !user?.id || !bound) return;
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s !== 'active') return;
+      void recoverRide().catch((e) => console.warn('[v2] ride recovery failed', e));
+      // And give stalled uploads another try: a failed token refresh stops them for good otherwise.
+      rt.engine.resumeAfterAuth();
+      void rt.engine.drain();
+    });
+    return () => sub.remove();
+  }, [user?.id, bound, rt]);
 
   useEffect(() => (user?.id && bound ? startSyncTriggers() : undefined), [user?.id, bound]);
   useEffect(() => (user?.id && bound ? startLiveActivityBridge() : undefined), [user?.id, bound]);

@@ -1,0 +1,94 @@
+diff --git a/node_modules/expo-location/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt b/node_modules/expo-location/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt
+index e659285..fe0a448 100644
+--- a/node_modules/expo-location/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt
++++ b/node_modules/expo-location/android/src/main/java/expo/modules/location/taskConsumers/LocationTaskConsumer.kt
+@@ -1,5 +1,6 @@
+ package expo.modules.location.taskConsumers
+ 
++import android.app.ActivityManager
+ import android.app.PendingIntent
+ import android.app.job.JobParameters
+ import android.app.job.JobService
+@@ -12,6 +13,7 @@ import android.os.Build
+ import android.os.Bundle
+ import android.os.IBinder
+ import android.os.PersistableBundle
++import android.os.PowerManager
+ import android.util.Log
+ import com.google.android.gms.location.FusedLocationProviderClient
+ import com.google.android.gms.location.LocationRequest
+@@ -101,6 +103,15 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
+ 
+   override fun didExecuteJob(jobService: JobService, params: JobParameters): Boolean {
+     val data = taskManagerUtils.extractDataFromJobParams(params)
++    executeTaskWithLocationBundles(toLocationBundles(data)) { jobService.jobFinished(params, false) }
++
++    // Returning `true` indicates that the job is still running, but in async mode.
++    // In that case we're obligated to call `jobService.jobFinished` as soon as the async block finishes.
++    return true
++  }
++
++  //region private
++  private fun toLocationBundles(data: List<PersistableBundle?>): ArrayList<Bundle> {
+     val locationBundles = ArrayList<Bundle>()
+     for (persistableLocationBundle in data) {
+       val locationBundle = Bundle()
+@@ -112,14 +123,30 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
+         locationBundles.add(locationBundle)
+       }
+     }
+-    executeTaskWithLocationBundles(locationBundles) { jobService.jobFinished(params, false) }
++    return locationBundles
++  }
+ 
+-    // Returning `true` indicates that the job is still running, but in async mode.
+-    // In that case we're obligated to call `jobService.jobFinished` as soon as the async block finishes.
+-    return true
++  private fun hasForegroundPriority(): Boolean {
++    val info = ActivityManager.RunningAppProcessInfo()
++    ActivityManager.getMyMemoryState(info)
++    return info.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE
++  }
++
++  // Runs the task without a job. Android holds jobs while the phone dozes (screen off and left alone,
++  // for example in a pocket or on a mount), even for an app with a running foreground service, so
++  // recording stopped until the phone was woken. The wake lock keeps the CPU on while the task runs.
++  private fun executeNow(context: Context, data: List<PersistableBundle>) {
++    val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
++    val wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "expo:location-task")
++    wakeLock.setReferenceCounted(false)
++    wakeLock.acquire(WAKE_LOCK_TIMEOUT_MS)
++    executeTaskWithLocationBundles(toLocationBundles(data)) {
++      if (wakeLock.isHeld) {
++        wakeLock.release()
++      }
++    }
+   }
+ 
+-  //region private
+   private fun startLocationUpdates() {
+     val context = context ?: run {
+       Log.w(TAG, "The context has been abandoned")
+@@ -262,8 +289,12 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
+       mDeferredDistance = 0.0
+       mDeferredLocations.clear()
+ 
+-      // Schedule new job.
+-      taskManagerUtils.scheduleJob(context, mTask, data)
++      if (hasForegroundPriority()) {
++        executeNow(context, data)
++      } else {
++        // Schedule new job.
++        taskManagerUtils.scheduleJob(context, mTask, data)
++      }
+     }
+   }
+ 
+@@ -313,6 +344,7 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
+ 
+   companion object {
+     private const val TAG = "LocationTaskConsumer"
++    private const val WAKE_LOCK_TIMEOUT_MS = 10_000L
+     private const val FOREGROUND_SERVICE_KEY = "foregroundService"
+     private var sLastTimestamp: Long = 0
+     fun shouldUseForegroundService(options: Map<String?, Any?>): Boolean {

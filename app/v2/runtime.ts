@@ -5,7 +5,7 @@
 // It is created lazily and is safe to call from the background location task, which can wake
 // the app in a headless JS context before any screen has mounted.
 
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
@@ -24,6 +24,9 @@ const QUERY_CACHE_KEY = 'wf-v2-query-cache';
 const SYNC_INTERVAL_MS = 30_000;
 
 async function refreshToken(): Promise<string | null> {
+  // Android: at app start the saved sign-in may still be loading. Reading it then looked like being
+  // signed out, which stopped all uploads until the app was restarted.
+  if (Platform.OS === 'android') await getAuth().authStateReady();
   const user = getAuth().currentUser;
   if (!user) return null;
   const token = await user.getIdToken(true);

@@ -3,19 +3,29 @@
 // The commands the UI uses to run a ride. Keeps screens free of tracking details: start, pause,
 // resume and end each do the recorder step and the matching GPS step in the right order.
 
+import { Platform } from 'react-native';
 import { getRuntime, ensureRestored } from './runtime';
 import { getTrackingPermission, requestTrackingPermission, startTracking, stopTracking } from './locationEngine';
 import { isRichNotificationEnabled, showRideNotification } from './rideNotification';
+
+let lastVehicleType: string | undefined;
 
 /**
  * Starts the GPS. With the rich ride notification beta on (Android), that notification is shown
  * first and is the foreground service; if it cannot be shown the plain notification is used, so a
  * ride is never left without a foreground service.
  */
-async function beginTracking(vehicleType?: string): Promise<void> {
+async function beginTracking(requested?: string): Promise<void> {
+  // Android restarts the GPS more often (see V2Provider); a restart keeps the ride's sampling rate.
+  const vehicleType = requested ?? (Platform.OS === 'android' ? lastVehicleType : undefined);
+  lastVehicleType = vehicleType;
   const live = getRuntime().recorder.live();
   let plain = true;
-  if (live && (await isRichNotificationEnabled())) plain = !(await showRideNotification(live));
+  // Without its own foreground service expo-location demands "Allow all the time", so a rider who
+  // only allowed location while using the app keeps the plain notification.
+  if (live && (await isRichNotificationEnabled()) && (await getTrackingPermission()).background) {
+    plain = !(await showRideNotification(live));
+  }
   await startTracking({ vehicleType, plainNotification: plain });
 }
 
@@ -32,6 +42,7 @@ export async function startRide(opts: { vehicleId?: string; vehicleType?: string
 
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const rideId = await rt.recorder.start({ vehicleId: opts.vehicleId, title: opts.title, timezone, groupRideId: opts.groupRideId });
+  lastVehicleType = opts.vehicleType; // not the previous ride's
   await beginTracking(opts.vehicleType);
   rt.emitLive(rt.recorder.live());
   return { ok: true, rideId };
