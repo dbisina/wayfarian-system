@@ -4,6 +4,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { getAuth } from 'firebase/auth';
+import { Platform } from 'react-native';
+import { isOfflineAuthError } from './authErrors';
 import { Buffer } from 'buffer';
 
 const DEFAULT_API_URL = 'https://wayfarian-system-production.up.railway.app/api';
@@ -11,6 +13,8 @@ const TOKEN_STORAGE_KEY = 'authToken';
 
 // Track if a token refresh is in progress to prevent multiple simultaneous refreshes
 let tokenRefreshPromise: Promise<string | null> | null = null;
+// Android: the last refresh failed for lack of network, which does not end the rider's session.
+let refreshFailedOffline = false;
 let authSessionExpiredHandler: (() => void | Promise<void>) | null = null;
 
 export type ApiRequestOptions = {
@@ -199,8 +203,11 @@ async function refreshAuthToken(): Promise<string | null> {
   }
 
   tokenRefreshPromise = (async () => {
+    refreshFailedOffline = false;
     try {
       const auth = getAuth();
+      // Android: at app start the saved sign-in may still be loading, which looked like no user.
+      if (Platform.OS === 'android') await auth.authStateReady();
       const currentUser = auth.currentUser;
 
       if (!currentUser) {
@@ -222,6 +229,7 @@ async function refreshAuthToken(): Promise<string | null> {
       return null;
     } catch (error) {
       console.error('[API] Token refresh failed:', error);
+      refreshFailedOffline = isOfflineAuthError(error, Platform.OS);
       return null;
     } finally {
       tokenRefreshPromise = null;
@@ -329,6 +337,7 @@ export const apiRequest = async (
             // Retry the request with the new token (increment retryCount to prevent infinite loop)
             return apiRequest(endpoint, methodOrOptions, data, requiresAuthDefault, timeoutMsDefault, retryCount + 1);
           }
+          if (refreshFailedOffline) throw new Error('Network request failed'); // keep the session
         }
 
         console.error(`[API] Unable to authenticate ${endpoint}; clearing local session`);
