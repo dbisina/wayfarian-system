@@ -1,0 +1,18 @@
+diff --git a/node_modules/react-native-maps/android/src/main/java/com/rnmaps/maps/MapMarker.java b/node_modules/react-native-maps/android/src/main/java/com/rnmaps/maps/MapMarker.java
+index b755f9b..496bb82 100644
+--- a/node_modules/react-native-maps/android/src/main/java/com/rnmaps/maps/MapMarker.java
++++ b/node_modules/react-native-maps/android/src/main/java/com/rnmaps/maps/MapMarker.java
+@@ -406,6 +406,13 @@ public class MapMarker extends MapFeature {
+     if (!(child instanceof MapCallout)) {
+       hasCustomMarkerView = true;
+       updateTracksViewChanges();
++      // The new architecture never reports the marker's size (SizeReportingShadowNode is old
++      // architecture only), which left every custom marker clipped to a 100 x 100 px bitmap.
++      child.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
++        if (right > 0 && bottom > 0 && (right != this.width || bottom != this.height)) {
++          update(right, bottom);
++        }
++      });
+     }
+     update(true);
+   }

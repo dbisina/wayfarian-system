@@ -7,12 +7,12 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  ScrollView,
   StatusBar,
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import FormScrollView from '../../components/dw/FormScrollView';
 import Svg, {Path} from 'react-native-svg';
 import { router } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
@@ -34,7 +34,6 @@ const RegisterScreen = () => {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const { register, loginWithGoogle, loginWithApple } = useAuth();
   const { showAlert } = useAlert();
-  const keyboardVerticalOffset = Platform.select({ ios: 0, android: 40 });
   const { t } = useTranslation();
 
   const handleSignUp = async (consent = false) => {
@@ -133,11 +132,11 @@ const RegisterScreen = () => {
   return (
     <KeyboardAvoidingView
       style={[styles.container, { backgroundColor: d.bg }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      keyboardVerticalOffset={keyboardVerticalOffset ?? 0}
+      // Android: the root KeyboardInset already ends the screen at the keyboard (see login.tsx).
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <FormScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={styles.hero}>
           <View style={styles.heroShade} />
           <View style={styles.heroTop}>
@@ -219,7 +218,7 @@ const RegisterScreen = () => {
             </Text>
           </Text>
         </View>
-      </ScrollView>
+      </FormScrollView>
       <TermsAndConditionsModal visible={showTerms} onClose={handleHideTerms} />
     </KeyboardAvoidingView>
   );
@@ -248,3 +247,5 @@ const styles = StyleSheet.create({
   primaryText: { fontFamily: F.black, fontSize: 16, color: INK },
   have: { fontFamily: F.regular, fontSize: 14 },
 });
+
+export default RegisterScreen;

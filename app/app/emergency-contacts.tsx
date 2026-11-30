@@ -1,7 +1,8 @@
 // app/app/emergency-contacts.tsx — who the SOS sheet can text your location to. Kept on this phone only.
 
 import React, { useEffect, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import FormScrollView from '../components/dw/FormScrollView';
 import TextInput from '../components/dw/DWTextInput';
 import ScreenHeader from '../components/ScreenHeader';
 import Icon from '../components/dw/Icon';
@@ -45,7 +46,7 @@ export default function EmergencyContactsScreen() {
   return (
     <KeyboardAvoidingView style={[styles.root, { backgroundColor: d.bg }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScreenHeader title="Emergency contacts" />
-      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <FormScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <Text style={[styles.lead, { color: d.ink2 }]}>
           When you tap SOS during a ride you can text your position to these people. They are saved on this phone only and never uploaded.
         </Text>
@@ -93,7 +94,7 @@ export default function EmergencyContactsScreen() {
             </TouchableOpacity>
           </View>
         )}
-      </ScrollView>
+      </FormScrollView>
     </KeyboardAvoidingView>
   );
 }

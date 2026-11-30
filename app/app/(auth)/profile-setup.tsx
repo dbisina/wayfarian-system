@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, StatusBar, ActivityIndicator, Modal, FlatList, Alert } from 'react-native';
+import KeyboardInset from '../../components/dw/KeyboardInset';
+import FormScrollView from '../../components/dw/FormScrollView';
 import TextInput from '../../components/dw/DWTextInput';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../../components/dw/Icon';
@@ -180,7 +182,7 @@ export default function ProfileSetupScreen() {
   return (
     <View style={[styles.container, { backgroundColor: d.bg }]}>
       <StatusBar barStyle={d.dark ? 'light-content' : 'dark-content'} />
-      <ScrollView
+      <FormScrollView
         contentContainerStyle={{ paddingTop: Math.max(56, insets.top + 8), paddingHorizontal: 16, paddingBottom: 130, gap: 18 }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -285,7 +287,7 @@ export default function ProfileSetupScreen() {
             })}
           </ScrollView>
         </View>
-      </ScrollView>
+      </FormScrollView>
 
       <TouchableOpacity
         onPress={handleContinue}
@@ -310,6 +312,7 @@ export default function ProfileSetupScreen() {
       />
 
       <Modal visible={showCountryPicker} animationType="slide" transparent onRequestClose={() => setShowCountryPicker(false)}>
+        <KeyboardInset androidOnly>
         <View style={styles.backdrop}>
           <View style={[styles.modal, { backgroundColor: d.surface }]}>
             <View style={styles.modalHead}>
@@ -347,6 +350,7 @@ export default function ProfileSetupScreen() {
             />
           </View>
         </View>
+        </KeyboardInset>
       </Modal>
     </View>
   );

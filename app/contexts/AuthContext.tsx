@@ -25,6 +25,7 @@ import * as Crypto from 'expo-crypto';
 import { Platform } from 'react-native';
 import ReactNativeAsyncStorage from '@react-native-async-storage/async-storage';
 import { authAPI, setAuthToken, removeAuthToken, setAuthSessionExpiredHandler } from '../services/api';
+import { isOfflineAuthError } from '../services/authErrors';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import * as FirebaseAuthNS from 'firebase/auth';
 import { getBoolSync, setBoolSync } from '../services/storage';
@@ -476,6 +477,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       const status = error?.status;
       const isRecoverable =
         status === 429 ||
+        isOfflineAuthError(error, Platform.OS) ||
         /Network request failed|Failed to fetch|timed out/i.test(message);
 
       if (isRecoverable) {

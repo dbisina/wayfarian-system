@@ -1,0 +1,2 @@
+# patch-package patches are applied on Linux build machines: keep their line endings as written.
+*.patch -text

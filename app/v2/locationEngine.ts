@@ -14,13 +14,7 @@ import { processLocations, type OsLocation } from './locationAdapter';
 
 export const LOCATION_TASK = 'wayfarian-v2-location';
 
-TaskManager.defineTask(LOCATION_TASK, async ({ data, error }: TaskManager.TaskManagerTaskBody<{ locations?: OsLocation[] }>) => {
-  if (error) {
-    console.warn('[v2/location] task error', error.message);
-    return;
-  }
-  const locations = data?.locations;
-  if (!locations?.length) return;
+async function record(locations: OsLocation[]): Promise<void> {
   try {
     await ensureRestored();
     const rt = getRuntime();
@@ -29,6 +23,21 @@ TaskManager.defineTask(LOCATION_TASK, async ({ data, error }: TaskManager.TaskMa
   } catch (err) {
     console.warn('[v2/location] failed to record fixes', err);
   }
+}
+
+let previous: Promise<void> = Promise.resolve();
+
+TaskManager.defineTask(LOCATION_TASK, async ({ data, error }: TaskManager.TaskManagerTaskBody<{ locations?: OsLocation[] }>) => {
+  if (error) {
+    console.warn('[v2/location] task error', error.message);
+    return;
+  }
+  const locations = data?.locations;
+  if (!locations?.length) return;
+  if (Platform.OS !== 'android') return record(locations);
+  // Android can hand over the next batch before this one's database writes finish: take them in turn.
+  previous = previous.then(() => record(locations));
+  return previous;
 });
 
 export interface TrackingPermission {
@@ -44,7 +53,9 @@ export interface TrackingPermission {
 export async function requestTrackingPermission(): Promise<TrackingPermission> {
   const fg = await Location.requestForegroundPermissionsAsync();
   if (fg.status !== 'granted') return { foreground: false, background: false };
-  const bg = await Location.requestBackgroundPermissionsAsync();
+  // Android records with the screen off through the ride's foreground service, which needs only
+  // "while using the app". Asking for "all the time" there throws the rider into system settings.
+  const bg = Platform.OS === 'android' ? await Location.getBackgroundPermissionsAsync() : await Location.requestBackgroundPermissionsAsync();
   return { foreground: true, background: bg.status === 'granted' };
 }
 
@@ -73,7 +84,10 @@ export interface TrackingOptions {
 
 /** Start (or restart after a resume) the OS location updates. Idempotent. */
 export async function startTracking(opts: TrackingOptions = {}): Promise<void> {
-  if (await isTracking()) return;
+  // Android restores a ride's task after the app is closed or the phone restarts, but without its
+  // foreground service, and with no service positions stop arriving once the app leaves the screen.
+  // Registering the task again starts the service, so only iOS can stop here.
+  if (Platform.OS !== 'android' && (await isTracking())) return;
   const slow = opts.vehicleType === 'bicycle' || opts.vehicleType === 'bike' || opts.vehicleType === 'walk';
   await Location.startLocationUpdatesAsync(LOCATION_TASK, {
     accuracy: Location.Accuracy.BestForNavigation,

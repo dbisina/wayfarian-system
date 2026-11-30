@@ -1,5 +1,5 @@
 import React, {useState, useEffect, useCallback} from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Keyboard, LayoutAnimation, Platform, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Keyboard, LayoutAnimation, Platform, Alert, ActivityIndicator, useWindowDimensions } from 'react-native';
 import TextInput from '../components/dw/DWTextInput';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import Svg, { Rect, Path, G, Circle } from 'react-native-svg';
@@ -27,9 +27,13 @@ export default function NewJourneyScreen() {
   const d = useDW();
   const insets = useSafeAreaInsets();
   const [kbHeight, setKbHeight] = useState(0);
+  const { height: windowHeight } = useWindowDimensions();
   useEffect(() => {
     // Resize the sheet in step with the keyboard instead of jumping.
-    const glide = (ms?: number) => LayoutAnimation.configureNext(LayoutAnimation.create(ms && ms > 0 ? ms : 200, 'keyboard', 'opacity'));
+    // Not on Android: animating this resize left the sheet at its keyboard-open size afterwards.
+    const glide = (ms?: number) => {
+      if (Platform.OS !== 'android') LayoutAnimation.configureNext(LayoutAnimation.create(ms && ms > 0 ? ms : 200, 'keyboard', 'opacity'));
+    };
     const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillChangeFrame' : 'keyboardDidShow', (e) => { glide(e.duration); setKbHeight(e.endCoordinates.height); });
     const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', (e) => { glide(e?.duration); setKbHeight(0); });
     return () => { show.remove(); hide.remove(); };
@@ -293,6 +297,9 @@ export default function NewJourneyScreen() {
     });
   };
 
+  // Android keeps the suggestions in the page: floating above the field, they ran off the top of the
+  // sheet, where they were cut off and could not be tapped.
+  const suggestionsPosition = Platform.OS === 'android' || kbHeight > 0 ? 'bottom' : 'top';
   const km = startLocation && endLocation ? haversineKm(startLocation, endLocation) : null;
   const map = d.dark
     ? { bg: '#161513', block: '#1E1C19', road: '#2A2723', water: '#132029' }
@@ -337,8 +344,11 @@ export default function NewJourneyScreen() {
           // With the keyboard up the sheet fills the space between the title and the keyboard, so
           // both fields and their suggestions stay visible on iOS and Android.
           kbHeight > 0
-            ? { bottom: Platform.OS === 'ios' ? kbHeight : 0, top: Math.max(56, insets.top + 8) + 56, maxHeight: undefined }
-            : null,
+            // Android ignores `maxHeight: undefined`, so the 62% limit would stay and cut the list.
+            ? { bottom: Platform.OS === 'ios' ? kbHeight : 0, top: Math.max(56, insets.top + 8) + 56, maxHeight: Platform.OS === 'android' ? '100%' : undefined }
+            // Android also keeps the old `top` when it is merely removed, which pushed the buttons
+            // off the screen after the keyboard closed: put the resting values back by name.
+            : Platform.OS === 'android' ? { top: 'auto', maxHeight: windowHeight * 0.62 } : null,
         ]}
         pointerEvents="box-none"
       >
@@ -360,7 +370,7 @@ export default function NewJourneyScreen() {
               onLocationSelect={setStartLocation}
               onLocationClear={() => setStartLocation(null)}
               currentLocation={currentLocation || undefined}
-              suggestionsPosition={kbHeight > 0 ? "bottom" : "top"}
+              suggestionsPosition={suggestionsPosition}
             />
             <LocationPicker
               label="To"
@@ -371,7 +381,7 @@ export default function NewJourneyScreen() {
               onLocationSelect={setEndLocation}
               onLocationClear={() => setEndLocation(null)}
               currentLocation={currentLocation || undefined}
-              suggestionsPosition={kbHeight > 0 ? "bottom" : "top"}
+              suggestionsPosition={suggestionsPosition}
             />
             {km !== null && (
               <Text style={[styles.mono, { color: d.ink2 }]}>about {km.toFixed(0)} km as the crow flies</Text>

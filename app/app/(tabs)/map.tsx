@@ -6,7 +6,7 @@
 // destination over.
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Image, Keyboard, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE, type Region } from 'react-native-maps';
 import { useQuery } from '@tanstack/react-query';
 import * as Location from 'expo-location';
@@ -17,6 +17,7 @@ import Svg, { Path } from 'react-native-svg';
 import ClipCard from '../../components/dw/ClipCard';
 import Icon from '../../components/dw/Icon';
 import MemoryPin from '../../components/MemoryPin';
+import { useKeyboardHeight } from '../../components/dw/KeyboardInset';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSettings } from '../../contexts/SettingsContext';
 import { AMBER, F, INK, shadow, useDW } from '../../constants/design';
@@ -284,6 +285,7 @@ export default function MapScreen() {
   const pick = async (s: { id: string; description: string }) => {
     setQuery(s.description);
     setSuggestions([]);
+    if (Platform.OS === 'android') Keyboard.dismiss(); // shows the place card for the pick
     const token = session.current;
     session.current = newSearchSession(); // the next search is a new billing session
     try {
@@ -317,6 +319,7 @@ export default function MapScreen() {
   };
 
   const sh = shadow(d, 8);
+  const typing = useKeyboardHeight({ androidOnly: true }) > 0;
   const topInset = Math.max(56, insets.top + 8);
   const initials = initialsOf(user?.displayName);
   const distM = selected && me ? haversineM(me, selected) : null;
@@ -458,6 +461,8 @@ export default function MapScreen() {
         )}
       </View>
 
+      {/* Android: with the keyboard open these rise into the search results, so they step aside. */}
+      {!typing && (<>
       <View style={[styles.rail, { bottom: (memoriesOn ? (photo ? 302 : 146) : selected ? 262 : 146) + Math.max(0, insets.bottom - 20) }]}>
         <TouchableOpacity onPress={() => locate(true)} accessibilityRole="button" accessibilityLabel="Centre on me" style={[styles.railBtn, { backgroundColor: d.surface }, sh]}>
           <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
@@ -574,6 +579,7 @@ export default function MapScreen() {
           </View>
         </ClipCard>
       )}
+      </>)}
     </View>
   );
 }
