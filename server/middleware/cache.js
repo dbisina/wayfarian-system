@@ -184,7 +184,8 @@ const cacheMaps = (ttl = 1800) => {
       if (req.path.includes('/nearby-places')) {
         return `maps:nearby:${latitude}:${longitude}:${type || 'poi'}:${radius || 5000}`;
       } else if (req.path.includes('/place-details')) {
-        return `maps:place:${req.params.placeId}`;
+        // This runs before the router matches, so req.params is still empty: take the id from the path.
+        return `maps:place:${req.path.split('/place-details/')[1]}`;
       } else if (req.path.includes('/geocode')) {
         return `maps:geocode:${address}`;
       } else if (req.path.includes('/reverse-geocode')) {
